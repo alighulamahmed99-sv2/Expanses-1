@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A.S.O. Expenses Portal | Eastern Products (Pvt) Limited</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<section id="login">
+  <form class="lbox" id="loginForm" autocomplete="on">
+    <div class="logo">EP</div>
+    <h1>Eastern Products (Pvt) Limited</h1>
+    <div class="sub">Haroonabad | A.S.O. Expenses Portal</div>
+    <label for="un">User Name</label>
+    <input id="un" type="text" placeholder="e.g. Ashiq Ali" autocomplete="username" required>
+    <label for="pw">Password</label>
+    <input id="pw" type="password" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn gold full" id="loginBtn">Sign In</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</section>
+
+<div id="app" class="hide">
+  <aside>
+    <div class="brand">EASTERN PRODUCTS (PVT) LIMITED<small>Haroonabad | A.S.O. Expenses Portal</small></div>
+    <nav>
+      <a data-v="dash" class="on">Dashboard Summary</a>
+      <a data-v="emp" class="adm hide">Employees</a>
+      <a data-v="new">Create New Report</a>
+      <a data-v="bills">Uploaded Bills <span class="badge hide" id="bbadge">0</span></a>
+      <a data-v="saved">View Saved Reports <span class="badge hide" id="badge">0</span></a>
+    </nav>
+    <div class="who"><b id="wn"></b><span id="wr"></span><br><button class="btn" id="logoutBtn">Logout</button></div>
+  </aside>
+
+  <main>
+    <div class="view" id="v-dash">
+      <h2>Monthly Expense Summary</h2>
+      <div class="flt"><select id="fy"></select><select id="fm"></select></div>
+      <div class="cards" id="cards"></div>
+      <h2 class="h3">Recent Submitted Reports</h2>
+      <div class="tw"><table class="l"><thead><tr><th>Employee</th><th>Month / Year</th><th>Report Date</th><th>Total (PKR)</th><th>Actions</th></tr></thead><tbody id="recent"></tbody></table></div>
+    </div>
+
+    <div class="view hide" id="v-new">
+      <div class="bar">
+        <button class="btn" id="saveBtn">Save Expense Report</button>
+        <button class="btn gold" id="printBtn">Print Report / Export PDF</button>
+        <button class="btn gray" id="csvBtn">Export to CSV</button>
+        <button class="btn gray" id="clearBtn">New Blank Report</button>
+      </div>
+      <div class="billbox">
+        <b>Bills (hotel, fare, mobile waghera)</b>
+        <label class="btn gold sm" for="bf">Upload Bills</label>
+        <input id="bf" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" multiple class="hide">
+        <small>JPG, PNG, WEBP ya PDF, har file 5 MB tak. Bills "Save Expense Report" dabane par bheje jate hain.</small>
+        <ul id="blist"></ul>
+      </div>
+      <div class="paper" id="sheet">
+        <h3>EASTERN PRODUCTS (PVT) LIMITED</h3>
+        <div class="c">HAROONABAD</div>
+        <div class="c u">A.S.O. EXPENSES DETAIL</div>
+        <div class="meta">
+          <div>Employee Name: <input id="emp" placeholder="Enter Employee Name"></div>
+          <div>Zone: <input id="zone" placeholder="e.g. Southern Zone"></div>
+          <div>Report Date: <input id="rd" type="date"></div>
+          <div>Month: <select id="mo"></select></div>
+          <div>Year: <select id="yr"></select></div>
+        </div>
+        <table class="s">
+          <thead><tr><th>Date</th><th>Day</th><th>Market Visit</th><th>Hotel Stay</th><th>Daily Allowance</th><th>Travelling Expenses</th><th>Mobile Expenses</th><th>DD + Postage</th><th>Monthly Fare</th><th>House Rent</th><th>Total</th></tr></thead>
+          <tbody id="tb"></tbody>
+          <tfoot><tr><td colspan="3">MONTHLY TOTALS (PKR):</td><td id="t0">0.00</td><td id="t1">0.00</td><td id="t2">0.00</td><td id="t3">0.00</td><td id="t4">0.00</td><td id="t5">0.00</td><td id="t6">0.00</td><td id="tt">0.00</td></tr></tfoot>
+        </table>
+        <div class="sig">
+          <div>
+            <div class="simg" id="simg"></div>
+            <div class="sline">A.S.O. Signature</div>
+            <div class="up"><label for="sf">Upload signature image</label><input id="sf" type="file" accept="image/*" class="hide"></div>
+          </div>
+          <div><div class="simg"></div><div class="sline">Approved By</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="view hide" id="v-emp">
+      <h2>Employees</h2>
+      <form class="billbox wide" id="empForm" autocomplete="off">
+        <input id="en" placeholder="Full name" required>
+        <input id="eu" placeholder="User name (login ke liye)" required>
+        <input id="ep" type="password" placeholder="Password (8+ characters)" minlength="8" autocomplete="new-password" required>
+        <button class="btn gold" id="addBtn">Add Employee</button>
+      </form>
+      <div class="tw"><table class="l"><thead><tr><th>Name</th><th>User Name</th><th>Sheets</th><th>Bills</th><th>Total (PKR)</th><th>Status</th><th>Actions</th></tr></thead><tbody id="el"></tbody></table></div>
+    </div>
+
+    <div class="view hide" id="v-bills">
+      <h2>Uploaded Bills</h2>
+      <div class="flt"><select class="who-f adm hide" id="bu"></select><input id="bq" placeholder="Search by name / month / file..."></div>
+      <div class="tw"><table class="l"><thead><tr><th>Employee</th><th>Month / Year</th><th>Bill File</th><th>Uploaded On</th><th>Actions</th></tr></thead><tbody id="bl"></tbody></table></div>
+    </div>
+
+    <div class="view hide" id="v-saved">
+      <h2>Saved Monthly Expense Reports</h2>
+      <div class="flt"><select class="who-f adm hide" id="su"></select><input id="q" placeholder="Search by name / month / year..."></div>
+      <div class="tw"><table class="l"><thead><tr><th>Employee Name</th><th>Month / Year</th><th>Report Date</th><th>Grand Total</th><th>Actions</th></tr></thead><tbody id="sv"></tbody></table></div>
+    </div>
+  </main>
+</div>
+<div id="toast" role="status"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

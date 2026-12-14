@@ -4,8 +4,8 @@ const SUPABASE_KEY = "sb_publishable_CwXtHcdyhdFQeZFpvy_6Qw_71rDTCT3";
 const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
 
 const MN = ["January","February","March","April","May","June","July","August","September","October","November","December"];
-const DN = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
-const COLS = 7; // Hotel, DA, Travelling, Mobile, DD+Postage, Fare, House Rent
+const DN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const COLS = 7; // Hotel, DA, Travelling, Mobile, DD+Postage, Stationary, House Rent
 const $ = id => document.getElementById(id);
 const f2 = n => (+n || 0).toFixed(2);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
@@ -113,7 +113,7 @@ function dash() {
   const y = +$("fy").value, m = +$("fm").value;
   const L = reports.filter(r => r.year === y && (m < 0 || r.month === m));
   const sum = k => L.reduce((s, r) => s + (+r[k] || 0), 0);
-  const c = [["Monthly Fare Total", sum("fare_total")], ["House Rent Total", sum("rent_total")], ["Travelling Expenses", sum("travel_total")], ["Overall Total Expenditure", sum("total")]];
+  const c = [["Stationary / Monthly Fare Total", sum("fare_total")], ["House Rent Total", sum("rent_total")], ["Travelling Expenses", sum("travel_total")], ["Overall Total Expenditure", sum("total")]];
   const nb = bills.filter(b => L.some(r => r.id === b.report_id)).length;
   $("cards").innerHTML = c.map((x, i) => `<div class="card" style="animation-delay:${i * .08}s"><span>${x[0]}</span><b>PKR ${x[1].toLocaleString("en", { minimumFractionDigits: 2 })}</b></div>`).join("") + `<div class="card"><span>Uploaded Bills</span><b>${nb}</b></div>`;
   $("recent").innerHTML = L.slice(0, 8).map(row).join("") || '<tr><td colspan="5" class="empty">Abhi koi report nahi</td></tr>';
@@ -292,7 +292,7 @@ function rows(data) {
   for (let i = 1; i <= d; i++) {
     const r = data && data[i - 1];
     h += `<tr><td>${i}</td><td>${DN[new Date(y, m, i).getDay()]}</td><td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
-      Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" style="width:62px" placeholder="0.00" value="${r && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
+      Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${r && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
       `<td class="rt">0.00</td></tr>`;
   }
   $("tb").innerHTML = h; calc();
@@ -382,7 +382,7 @@ $("printBtn").onclick = () => window.print();
 
 $("csvBtn").onclick = () => {
   const r = collect();
-  let s = "Date,Market Visit,Hotel,DA,Travelling,Mobile,DD+Postage,Fare,House Rent,Total\n";
+  let s = "Date,Market Visit,Hotel,DA,Travelling,Mobile,DD+Postage,Stationary / Monthly Fare,House Rent,Total\n";
   r.rows.forEach((x, i) => s += [i + 1, '"' + x.v.replace(/"/g, '""') + '"', ...x.n.map(v => +v || 0), x.n.reduce((a, b) => a + (+b || 0), 0)].join(",") + "\n");
   const a = document.createElement("a");
   a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(s);

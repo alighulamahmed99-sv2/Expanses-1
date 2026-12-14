@@ -59,28 +59,37 @@
         <ul id="blist"></ul>
       </div>
       <div class="paper" id="sheet">
-        <h3>EASTERN PRODUCTS (PVT) LIMITED</h3>
-        <div class="c">HAROONABAD</div>
-        <div class="c u">A.S.O. EXPENSES DETAIL</div>
-        <div class="meta">
-          <div>Employee Name: <input id="emp" placeholder="Enter Employee Name"></div>
-          <div>Zone: <input id="zone" placeholder="e.g. Southern Zone"></div>
-          <div>Report Date: <input id="rd" type="date"></div>
-          <div>Month: <select id="mo"></select></div>
-          <div>Year: <select id="yr"></select></div>
+        <div class="phead">
+          <img class="plogo" src="logo.png" alt="EP logo">
+          <div class="ptitle">
+            <h3>EASTERN PRODUCTS (PVT) LIMITED</h3>
+            <div class="c">&bull; HAROONABAD &bull;</div>
+          </div>
+        </div>
+        <div class="pmeta">
+          <div class="pm-l">
+            <div class="pm-t">A.S.O Expenses Detail</div>
+            <div class="pm-r pm-name"><span>Name</span><input id="emp" placeholder="Enter Employee Name"></div>
+          </div>
+          <div class="pm-r2">
+            <div class="pm-r"><span>Zone</span><input id="zone" placeholder="e.g. Southern Zone"></div>
+            <div class="pm-r"><span>Month Of</span><select id="mo"></select><select id="yr"></select></div>
+            <div class="pm-r noprint"><span>Report Date</span><input id="rd" type="date"></div>
+          </div>
         </div>
         <table class="s">
-          <thead><tr><th>Date</th><th>Day</th><th>Market Visit</th><th>Hotel Stay</th><th>Daily Allowance</th><th>Travelling Expenses</th><th>Mobile Expenses</th><th>DD + Postage</th><th>Monthly Fare</th><th>House Rent</th><th>Total</th></tr></thead>
+          <colgroup><col style="width:5%"><col style="width:9%"><col style="width:12%"><col style="width:8%"><col style="width:8%"><col style="width:9%"><col style="width:9%"><col style="width:8%"><col style="width:9%"><col style="width:8%"><col style="width:9%"></colgroup>
+          <thead><tr><th>Date</th><th>Day</th><th>Market<br>Visit</th><th>Hotel<br>Stay</th><th>Daily<br>Allowance</th><th>Travelling<br>Expenses</th><th>Mobile<br>Expenses</th><th>DD+<br>Postage</th><th>Stationary /<br>Monthly Fare</th><th>House<br>Rent</th><th>Total</th></tr></thead>
           <tbody id="tb"></tbody>
-          <tfoot><tr><td colspan="3">MONTHLY TOTALS (PKR):</td><td id="t0">0.00</td><td id="t1">0.00</td><td id="t2">0.00</td><td id="t3">0.00</td><td id="t4">0.00</td><td id="t5">0.00</td><td id="t6">0.00</td><td id="tt">0.00</td></tr></tfoot>
+          <tfoot><tr><td colspan="3" class="tl">Total</td><td id="t0">0.00</td><td id="t1">0.00</td><td id="t2">0.00</td><td id="t3">0.00</td><td id="t4">0.00</td><td id="t5">0.00</td><td id="t6">0.00</td><td id="tt">0.00</td></tr></tfoot>
         </table>
         <div class="sig">
           <div>
             <div class="simg" id="simg"></div>
-            <div class="sline">A.S.O. Signature</div>
+            <div class="sline">A.S.O Signature</div>
             <div class="up"><label for="sf">Upload signature image</label><input id="sf" type="file" accept="image/*" class="hide"></div>
           </div>
-          <div><div class="simg"></div><div class="sline">Approved By</div></div>
+          <div><div class="simg"></div><div class="sline">Approved By Z. M</div></div>
         </div>
       </div>
     </div>

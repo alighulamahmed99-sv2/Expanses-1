@@ -311,22 +311,24 @@ $("el").addEventListener("click", async e => {
   rows();
 })();
 
+function rowHtml(i, r, t, adm) {
+  const y = +$("yr").value, m = +$("mo").value, d0 = new Date(y, m + 1, 0).getDate();
+  const dd = r && r.d !== undefined ? r.d : t && t.d !== undefined ? t.d : i <= d0 ? i : "";
+  const dy = r && r.dy !== undefined ? r.dy : t && t.dy !== undefined ? t.dy : i <= d0 ? DN[new Date(y, m, i).getDay()] : "";
+  const dc = adm
+    ? `<td><input class="dd" inputmode="numeric" maxlength="2" value="${esc(dd)}"></td><td><input class="dy" list="dnl" value="${esc(dy)}"></td>`
+    : `<td class="dd">${esc(dd)}</td><td class="dy">${esc(dy)}</td>`;
+  return `<tr>${dc}<td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
+    Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${r && r.n && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
+    `<td class="rt">0.00</td></tr>`;
+}
+
 function rows(data) {
   const y = +$("yr").value, m = +$("mo").value, d = new Date(y, m + 1, 0).getDate();
   const adm = me && me.role === "admin"; // only admin can edit Date and Day
+  const n = Math.max(d, data ? data.length : tpl ? tpl.length : 0); // admin can add extra rows
   let h = "";
-  for (let i = 1; i <= d; i++) {
-    const r = data && data[i - 1];
-    const t = !data && tpl && tpl[i - 1];
-    const dd = r && r.d ? r.d : t && t.d ? t.d : i;
-    const dy = r && r.dy ? r.dy : t && t.dy ? t.dy : DN[new Date(y, m, i).getDay()];
-    const dc = adm
-      ? `<td><input class="dd" inputmode="numeric" maxlength="2" value="${esc(dd)}"></td><td><input class="dy" list="dnl" value="${esc(dy)}"></td>`
-      : `<td class="dd">${esc(dd)}</td><td class="dy">${esc(dy)}</td>`;
-    h += `<tr>${dc}<td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
-      Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${r && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
-      `<td class="rt">0.00</td></tr>`;
-  }
+  for (let i = 1; i <= n; i++) h += rowHtml(i, data && data[i - 1], !data && tpl && tpl[i - 1], adm);
   $("tb").innerHTML = h; calc();
 }
 document.body.insertAdjacentHTML("beforeend", '<datalist id="dnl">' + DN.map(n => `<option value="${n}">`).join("") + "</datalist>");
@@ -358,10 +360,21 @@ const setV = (el, v) => { if (v) { if ("value" in el) el.value = v; else el.text
 
 function applyTpl() {
   if (!tpl) return;
-  [...$("tb").querySelectorAll("tr")].forEach((tr, i) => {
+  const adm = me && me.role === "admin", tb = $("tb");
+  const d0 = new Date(+$("yr").value, +$("mo").value + 1, 0).getDate(), want = Math.max(d0, tpl.length);
+  let trs = tb.querySelectorAll("tr");
+  for (let i = trs.length + 1; i <= want; i++) tb.insertAdjacentHTML("beforeend", rowHtml(i, null, tpl[i - 1], adm));
+  // admin removed extra rows: drop trailing rows that are still empty
+  while ((trs = tb.querySelectorAll("tr")).length > want) {
+    const last = trs[trs.length - 1];
+    if ([...last.querySelectorAll("input[type=number],.v")].some(x => x.value)) break;
+    last.remove();
+  }
+  [...tb.querySelectorAll("tr")].forEach((tr, i) => {
     const t = tpl[i]; if (!t) return;
     setV(tr.querySelector(".dd"), t.d); setV(tr.querySelector(".dy"), t.dy);
   });
+  calc();
 }
 
 async function loadTpl() {
@@ -371,6 +384,24 @@ async function loadTpl() {
   tpl = data ? data.days : null;
   if (!viewing) applyTpl();
 }
+
+(function rowTools() {
+  const d = document.createElement("div");
+  d.className = "rowtools noprint adm hide";
+  d.innerHTML = '<button type="button" class="btn gold sm" id="addRow">+ Add Row</button><button type="button" class="btn gray sm" id="delRow">Delete Last Row</button>';
+  $("tb").closest("table").after(d);
+  $("addRow").onclick = () => {
+    const n = $("tb").querySelectorAll("tr").length;
+    $("tb").insertAdjacentHTML("beforeend", rowHtml(n + 1, { d: "", dy: "", v: "", n: [] }, null, true));
+    calc(); publishTpl();
+    $("tb").lastElementChild.querySelector(".dd").focus();
+  };
+  $("delRow").onclick = () => {
+    const trs = $("tb").querySelectorAll("tr"), d0 = new Date(+$("yr").value, +$("mo").value + 1, 0).getDate();
+    if (trs.length <= d0) { toast("Sirf extra rows delete ho sakti hain"); return; }
+    trs[trs.length - 1].remove(); calc(); publishTpl();
+  };
+})();
 
 let pubT;
 function publishTpl() {

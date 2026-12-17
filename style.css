@@ -77,6 +77,7 @@ table.s input.dd,table.s input.dy{min-width:0}
 input[list]::-webkit-calendar-picker-indicator{display:none!important}
 table.s tfoot td{font-weight:700;background:#fff;height:34px;font-size:12px}
 table.s tfoot td.tl{text-align:left;padding-left:14px;font-size:15px}
+.rowtools{display:flex;gap:8px;margin-top:10px}
 .sig{display:flex;justify-content:space-between;margin-top:34px;gap:30px}.sig>div{width:240px;text-align:center;font-size:13px;font-weight:700}
 .sline{border-top:1px solid #000;padding-top:6px;margin-top:4px}
 .simg{height:60px;display:flex;align-items:flex-end;justify-content:center}.simg img{max-height:60px;max-width:180px}

@@ -66,7 +66,7 @@ table.l td{padding:12px 14px;border-bottom:1px solid var(--bd)}table.l tr:hover 
 .pm-r input,.pm-r select{width:auto;flex:1;min-width:0;border:0;border-bottom:1px solid #000;border-radius:0;padding:2px 4px;font-size:13px;background:transparent;color:#000;box-shadow:none}
 .pm-r select{flex:none;appearance:none;-webkit-appearance:none;padding-right:2px;font-weight:700}
 .pm-r select+select{margin-left:-6px}
-table.s{width:100%;border-collapse:collapse;font-size:11px;min-width:760px;table-layout:fixed;border:2px solid #000}
+table.s{width:100%;border-collapse:collapse;font-size:11px;min-width:var(--mw,760px);table-layout:fixed;border:2px solid #000}
 table.s th,table.s td{border:1px solid #000;padding:0 2px;text-align:center;height:26px}
 table.s th{font-size:11px;font-weight:700;height:38px;line-height:1.15}
 table.s td:nth-child(2){font-weight:700;font-size:11px}
@@ -77,7 +77,7 @@ table.s input.dd,table.s input.dy{min-width:0}
 input[list]::-webkit-calendar-picker-indicator{display:none!important}
 table.s tfoot td{font-weight:700;background:#fff;height:34px;font-size:12px}
 table.s tfoot td.tl{text-align:left;padding-left:14px;font-size:15px}
-.rowtools{display:flex;gap:8px;margin-top:10px}
+.rowtools{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
 .sig{display:flex;justify-content:space-between;margin-top:34px;gap:30px}.sig>div{width:240px;text-align:center;font-size:13px;font-weight:700}
 .sline{border-top:1px solid #000;padding-top:6px;margin-top:4px}
 .simg{height:60px;display:flex;align-items:flex-end;justify-content:center}.simg img{max-height:60px;max-width:180px}

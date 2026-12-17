@@ -7,6 +7,10 @@ const MN = ["January","February","March","April","May","June","July","August","S
 const DN = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
 const COLS = 7; // Hotel, DA, Travelling, Mobile, DD+Postage, Stationary, House Rent
 const $ = id => document.getElementById(id);
+const numCell = v => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${v ? esc(v) : ""}"></td>`;
+
+const HEADS = ["Date", "Day", "Market<br>Visit", "Hotel<br>Stay", "Daily<br>Allowance", "Travelling<br>Expenses", "Mobile<br>Expenses", "DD+<br>Postage", "Stationary /<br>Monthly Fare", "House<br>Rent"];
+const WIDTHS = [5, 9, 12, 8, 8, 9, 9, 8, 9, 8];
 const f2 = n => (+n || 0).toFixed(2);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
@@ -20,6 +24,8 @@ let pending = [];       // files chosen but not uploaded yet
 let openId = null;      // saved report currently open
 let retryId = null;     // saved report whose bill upload failed
 let unseenBills = 0;
+let xcols = [];         // names of extra columns added by admin (after House Rent)
+let tplCols = [];       // extra columns from admin template of the month on screen
 let tpl = null;         // admin-set Date/Day for the month on screen
 let viewing = false;    // a saved report is open (not a fresh one)
 
@@ -111,7 +117,7 @@ function listenMine() {
   }).on("postgres_changes", { event: "*", schema: "public", table: "sheet_templates" }, p => {
     const t = p.new;
     if (viewing || !t || !t.days || t.year !== +$("yr").value || t.month !== +$("mo").value) return;
-    tpl = t.days; applyTpl(); toast("Admin ne sheet ki Date/Day update ki");
+    tpl = t.days; tplCols = t.cols || []; applyTpl(); toast("Admin ne sheet update ki");
   }).subscribe();
 }
 
@@ -307,9 +313,28 @@ $("el").addEventListener("click", async e => {
   const ys = [y - 1, y, y + 1].map(v => `<option ${v === y ? "selected" : ""}>${v}</option>`).join("");
   $("yr").innerHTML = ys; $("fy").innerHTML = ys;
   $("fm").innerHTML = '<option value="-1">All Months</option>' + MN.map((n, i) => `<option value="${i}">${n}</option>`).join("");
-  $("mo").onchange = $("yr").onchange = () => { tpl = null; rows(); if (!viewing) loadTpl(); };
+  $("mo").onchange = $("yr").onchange = () => { tpl = null; tplCols = []; rows(); if (!viewing) loadTpl(); };
   rows();
 })();
+
+// header, column widths and total row follow the extra columns
+function buildCols() {
+  const X = xcols.length, t = $("tb").closest("table");
+  t.querySelector("colgroup").innerHTML = [...WIDTHS, ...xcols.map(() => 8), 9].map(w => `<col style="width:${w}%">`).join("");
+  t.querySelector("thead").innerHTML = "<tr>" + HEADS.map(h => `<th>${h}</th>`).join("") + xcols.map(n => `<th>${esc(n)}</th>`).join("") + "<th>Total</th></tr>";
+  t.querySelector("tfoot").innerHTML = '<tr><td colspan="3" class="tl">Total</td>' + Array.from({ length: COLS + X }, (_, j) => `<td id="t${j}">0.00</td>`).join("") + '<td id="tt">0.00</td></tr>';
+  t.style.setProperty("--mw", (760 + X * 80) + "px");
+}
+
+// add / remove number cells at the end of every row so it matches newX extra columns
+function setColCount(newX) {
+  let cur = xcols.length;
+  $("tb").querySelectorAll("tr").forEach(tr => {
+    const rt = tr.querySelector(".rt");
+    for (let k = cur; k < newX; k++) rt.insertAdjacentHTML("beforebegin", numCell(""));
+    for (let k = cur; k > newX; k--) rt.previousElementSibling.remove();
+  });
+}
 
 function rowHtml(i, r, t, adm) {
   const y = +$("yr").value, m = +$("mo").value, d0 = new Date(y, m + 1, 0).getDate();
@@ -319,13 +344,15 @@ function rowHtml(i, r, t, adm) {
     ? `<td><input class="dd" inputmode="numeric" maxlength="2" value="${esc(dd)}"></td><td><input class="dy" list="dnl" value="${esc(dy)}"></td>`
     : `<td class="dd">${esc(dd)}</td><td class="dy">${esc(dy)}</td>`;
   return `<tr>${dc}<td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
-    Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${r && r.n && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
+    Array.from({ length: COLS + xcols.length }, (_, j) => numCell(r && r.n && r.n[j])).join("") +
     `<td class="rt">0.00</td></tr>`;
 }
 
 function rows(data) {
   const y = +$("yr").value, m = +$("mo").value, d = new Date(y, m + 1, 0).getDate();
   const adm = me && me.role === "admin"; // only admin can edit Date and Day
+  if (!data) xcols = tplCols.slice();
+  buildCols();
   const n = Math.max(d, data ? data.length : tpl ? tpl.length : 0); // admin can add extra rows
   let h = "";
   for (let i = 1; i <= n; i++) h += rowHtml(i, data && data[i - 1], !data && tpl && tpl[i - 1], adm);
@@ -340,7 +367,7 @@ $("tb").addEventListener("input", e => {
 $("tb").addEventListener("input", calc);
 
 function calc() {
-  const ts = Array(COLS).fill(0); let g = 0;
+  const ts = Array(COLS + xcols.length).fill(0); let g = 0;
   $("tb").querySelectorAll("tr").forEach(tr => {
     let s = 0;
     tr.querySelectorAll("input[type=number]").forEach((x, j) => { const v = +x.value || 0; ts[j] += v; s += v; });
@@ -360,6 +387,7 @@ const setV = (el, v) => { if (v) { if ("value" in el) el.value = v; else el.text
 
 function applyTpl() {
   if (!tpl) return;
+  if (JSON.stringify(xcols) !== JSON.stringify(tplCols)) { setColCount(tplCols.length); xcols = tplCols.slice(); buildCols(); }
   const adm = me && me.role === "admin", tb = $("tb");
   const d0 = new Date(+$("yr").value, +$("mo").value + 1, 0).getDate(), want = Math.max(d0, tpl.length);
   let trs = tb.querySelectorAll("tr");
@@ -379,22 +407,33 @@ function applyTpl() {
 
 async function loadTpl() {
   const y = +$("yr").value, m = +$("mo").value;
-  const { data } = await db.from("sheet_templates").select("days").eq("year", y).eq("month", m).maybeSingle();
+  const { data } = await db.from("sheet_templates").select("days,cols").eq("year", y).eq("month", m).maybeSingle();
   if (y !== +$("yr").value || m !== +$("mo").value) return; // month changed meanwhile
-  tpl = data ? data.days : null;
+  tpl = data ? data.days : null; tplCols = data && data.cols ? data.cols : [];
   if (!viewing) applyTpl();
 }
 
 (function rowTools() {
   const d = document.createElement("div");
   d.className = "rowtools noprint adm hide";
-  d.innerHTML = '<button type="button" class="btn gold sm" id="addRow">+ Add Row</button><button type="button" class="btn gray sm" id="delRow">Delete Last Row</button>';
+  d.innerHTML = '<button type="button" class="btn gold sm" id="addRow">+ Add Row</button><button type="button" class="btn gray sm" id="delRow">Delete Last Row</button><button type="button" class="btn gold sm" id="addCol">+ Add Column</button><button type="button" class="btn gray sm" id="delCol">Delete Last Column</button>';
   $("tb").closest("table").after(d);
   $("addRow").onclick = () => {
     const n = $("tb").querySelectorAll("tr").length;
     $("tb").insertAdjacentHTML("beforeend", rowHtml(n + 1, { d: "", dy: "", v: "", n: [] }, null, true));
     calc(); publishTpl();
     $("tb").lastElementChild.querySelector(".dd").focus();
+  };
+  $("addCol").onclick = () => {
+    const n = prompt("Naye column ka naam:");
+    if (!n || !n.trim()) return;
+    setColCount(xcols.length + 1); xcols.push(n.trim()); buildCols(); calc(); publishTpl();
+  };
+  $("delCol").onclick = () => {
+    if (!xcols.length) { toast("Sirf extra columns delete ho sakte hain"); return; }
+    const has = [...$("tb").querySelectorAll("tr")].some(tr => { const c = tr.querySelector(".rt").previousElementSibling.querySelector("input"); return c && c.value; });
+    if (has && !confirm("Is column mein likha hua data chala jayega. Delete karna hai?")) return;
+    setColCount(xcols.length - 1); xcols.pop(); buildCols(); calc(); publishTpl();
   };
   $("delRow").onclick = () => {
     const trs = $("tb").querySelectorAll("tr"), d0 = new Date(+$("yr").value, +$("mo").value + 1, 0).getDate();
@@ -410,9 +449,9 @@ function publishTpl() {
   pubT = setTimeout(async () => {
     if (!me || me.role !== "admin" || viewing) return;
     const days = [...$("tb").querySelectorAll("tr")].map(tr => ({ d: tr.querySelector(".dd").value.trim(), dy: tr.querySelector(".dy").value.trim() }));
-    const { error } = await db.from("sheet_templates").upsert({ year: y, month: m, days, updated_at: new Date().toISOString() });
+    const { error } = await db.from("sheet_templates").upsert({ year: y, month: m, days, cols: xcols.slice(), updated_at: new Date().toISOString() });
     if (error) toast("Users ko update nahi hua: " + error.message);
-    else { tpl = days; toast("Date/Day users ko bhej di gayi ✓"); }
+    else { tpl = days; tplCols = xcols.slice(); toast("Sheet users ko bhej di gayi ✓"); }
   }, 900);
 }
 $("tb").addEventListener("input", e => {
@@ -420,18 +459,18 @@ $("tb").addEventListener("input", e => {
 });
 
 function blank() {
-  viewing = false;
+  viewing = false; tpl = null; tplCols = [];
   $("emp").value = me.full_name; $("zone").value = ""; $("rd").valueAsDate = new Date();
   sig = ""; $("simg").innerHTML = ""; rows();
   pending = []; openId = retryId = null; billList(); setSaveBtn();
-  tpl = null; loadTpl();
+  loadTpl();
 }
 $("clearBtn").onclick = blank;
 
 function open_(r) {
   go("new"); viewing = true; setSaveBtn();
   $("emp").value = r.employee_name; $("zone").value = r.zone || ""; $("rd").value = r.report_date || "";
-  $("mo").value = r.month; $("yr").value = r.year; rows(r.rows);
+  $("mo").value = r.month; $("yr").value = r.year; xcols = Array.isArray(r.cols) ? r.cols.slice() : []; rows(r.rows);
   pending = []; retryId = null; openId = r.id; billList();
   sig = r.signature || ""; $("simg").innerHTML = sig ? `<img src="${esc(sig)}" alt="signature">` : "";
 }
@@ -460,7 +499,7 @@ function collect() {
   const sum = j => rs.reduce((s, x) => s + (+x.n[j] || 0), 0);
   return {
     employee_name: $("emp").value.trim(), zone: $("zone").value.trim(), month: +$("mo").value, year: +$("yr").value,
-    report_date: $("rd").value || null, rows: rs, signature: sig || null,
+    report_date: $("rd").value || null, rows: rs, cols: xcols.slice(), signature: sig || null,
     total: rs.reduce((s, x) => s + x.n.reduce((a, b) => a + (+b || 0), 0), 0),
     fare_total: sum(5), rent_total: sum(6), travel_total: sum(2)
   };
@@ -501,7 +540,7 @@ $("printBtn").onclick = () => window.print();
 
 $("csvBtn").onclick = () => {
   const r = collect();
-  let s = "Date,Day,Market Visit,Hotel,DA,Travelling,Mobile,DD+Postage,Stationary / Monthly Fare,House Rent,Total\n";
+  let s = ["Date", "Day", "Market Visit", "Hotel", "DA", "Travelling", "Mobile", "DD+Postage", "Stationary / Monthly Fare", "House Rent", ...xcols.map(n => '"' + n.replace(/"/g, '""') + '"'), "Total"].join(",") + "\n";
   r.rows.forEach((x, i) => s += [x.d || i + 1, x.dy, '"' + x.v.replace(/"/g, '""') + '"', ...x.n.map(v => +v || 0), x.n.reduce((a, b) => a + (+b || 0), 0)].join(",") + "\n");
   const a = document.createElement("a");
   a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(s);

@@ -20,6 +20,15 @@ let pending = [];       // files chosen but not uploaded yet
 let openId = null;      // saved report currently open
 let retryId = null;     // saved report whose bill upload failed
 let unseenBills = 0;
+let tpl = null;         // admin-set Date/Day for the month on screen
+let viewing = false;    // a saved report is open (not a fresh one)
+
+// Save Edit button (admin only): created here if index.html is an older copy without it
+if (!$("editBtn")) {
+  const b = document.createElement("button");
+  b.id = "editBtn"; b.className = "btn gold hide"; b.textContent = "Save Edit";
+  $("saveBtn").after(b);
+}
 
 function toast(t) {
   const x = $("toast"); x.textContent = t; x.classList.add("on");
@@ -58,7 +67,7 @@ async function start() {
   await load();
   if (me.role === "admin") await loadStaff();
   go("dash");
-  if (me.role === "admin") listen();
+  if (me.role === "admin") listen(); else listenMine();
 }
 
 /* ---------- Data ---------- */
@@ -91,11 +100,27 @@ function listen() {
   }).subscribe();
 }
 
+// Employee sees admin's changes to their own sheets instantly, no refresh needed
+function listenMine() {
+  db.channel("my-reports").on("postgres_changes", { event: "UPDATE", schema: "public", table: "reports", filter: "user_id=eq." + me.id }, p => {
+    const r = p.new;
+    reports = reports.some(x => x.id === r.id) ? reports.map(x => x.id === r.id ? r : x) : [r, ...reports];
+    toast("Admin ne aapki report update ki: " + MN[r.month] + " " + r.year);
+    dash(); saved();
+    if (openId === r.id && !$("v-new").classList.contains("hide")) open_(r); // refresh the sheet they are looking at
+  }).on("postgres_changes", { event: "*", schema: "public", table: "sheet_templates" }, p => {
+    const t = p.new;
+    if (viewing || !t || !t.days || t.year !== +$("yr").value || t.month !== +$("mo").value) return;
+    tpl = t.days; applyTpl(); toast("Admin ne sheet ki Date/Day update ki");
+  }).subscribe();
+}
+
 /* ---------- Navigation ---------- */
 function go(v) {
   document.querySelectorAll(".view").forEach(x => x.classList.add("hide"));
   $("v-" + v).classList.remove("hide");
   document.querySelectorAll("nav a").forEach(a => a.classList.toggle("on", a.dataset.v === v));
+  if (me.role !== "admin" && (v === "dash" || v === "saved")) load();
   if (v === "dash") dash();
   if (v === "emp") staffView();
   if (v === "bills") { billsView(); unseenBills = 0; $("bbadge").classList.add("hide"); }
@@ -282,21 +307,34 @@ $("el").addEventListener("click", async e => {
   const ys = [y - 1, y, y + 1].map(v => `<option ${v === y ? "selected" : ""}>${v}</option>`).join("");
   $("yr").innerHTML = ys; $("fy").innerHTML = ys;
   $("fm").innerHTML = '<option value="-1">All Months</option>' + MN.map((n, i) => `<option value="${i}">${n}</option>`).join("");
-  $("mo").onchange = () => rows(); $("yr").onchange = () => rows();
+  $("mo").onchange = $("yr").onchange = () => { tpl = null; rows(); if (!viewing) loadTpl(); };
   rows();
 })();
 
 function rows(data) {
   const y = +$("yr").value, m = +$("mo").value, d = new Date(y, m + 1, 0).getDate();
+  const adm = me && me.role === "admin"; // only admin can edit Date and Day
   let h = "";
   for (let i = 1; i <= d; i++) {
     const r = data && data[i - 1];
-    h += `<tr><td>${i}</td><td>${DN[new Date(y, m, i).getDay()]}</td><td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
+    const t = !data && tpl && tpl[i - 1];
+    const dd = r && r.d ? r.d : t && t.d ? t.d : i;
+    const dy = r && r.dy ? r.dy : t && t.dy ? t.dy : DN[new Date(y, m, i).getDay()];
+    const dc = adm
+      ? `<td><input class="dd" inputmode="numeric" maxlength="2" value="${esc(dd)}"></td><td><input class="dy" list="dnl" value="${esc(dy)}"></td>`
+      : `<td class="dd">${esc(dd)}</td><td class="dy">${esc(dy)}</td>`;
+    h += `<tr>${dc}<td><input class="v" placeholder="Enter visit..." value="${esc(r ? r.v : "")}"></td>` +
       Array.from({ length: COLS }, (_, j) => `<td><input type="number" step="any" min="0" placeholder="0.00" value="${r && r.n[j] ? esc(r.n[j]) : ""}"></td>`).join("") +
       `<td class="rt">0.00</td></tr>`;
   }
   $("tb").innerHTML = h; calc();
 }
+document.body.insertAdjacentHTML("beforeend", '<datalist id="dnl">' + DN.map(n => `<option value="${n}">`).join("") + "</datalist>");
+$("tb").addEventListener("input", e => {
+  if (!e.target.classList.contains("dd")) return;
+  const y = +$("yr").value, m = +$("mo").value, n = +e.target.value;
+  if (n >= 1 && n <= new Date(y, m + 1, 0).getDate()) e.target.closest("tr").querySelector(".dy").value = DN[new Date(y, m, n).getDay()];
+});
 $("tb").addEventListener("input", calc);
 
 function calc() {
@@ -310,15 +348,57 @@ function calc() {
   $("tt").textContent = f2(g);
 }
 
+// "Save Edit" shows only for admin while a saved report is open
+function setSaveBtn() {
+  $("editBtn").classList.toggle("hide", !(viewing && me && me.role === "admin"));
+}
+
+/* ---------- Admin Date/Day -> users (automatic) ---------- */
+const setV = (el, v) => { if (v) { if ("value" in el) el.value = v; else el.textContent = v; } };
+
+function applyTpl() {
+  if (!tpl) return;
+  [...$("tb").querySelectorAll("tr")].forEach((tr, i) => {
+    const t = tpl[i]; if (!t) return;
+    setV(tr.querySelector(".dd"), t.d); setV(tr.querySelector(".dy"), t.dy);
+  });
+}
+
+async function loadTpl() {
+  const y = +$("yr").value, m = +$("mo").value;
+  const { data } = await db.from("sheet_templates").select("days").eq("year", y).eq("month", m).maybeSingle();
+  if (y !== +$("yr").value || m !== +$("mo").value) return; // month changed meanwhile
+  tpl = data ? data.days : null;
+  if (!viewing) applyTpl();
+}
+
+let pubT;
+function publishTpl() {
+  clearTimeout(pubT);
+  const y = +$("yr").value, m = +$("mo").value;
+  pubT = setTimeout(async () => {
+    if (!me || me.role !== "admin" || viewing) return;
+    const days = [...$("tb").querySelectorAll("tr")].map(tr => ({ d: tr.querySelector(".dd").value.trim(), dy: tr.querySelector(".dy").value.trim() }));
+    const { error } = await db.from("sheet_templates").upsert({ year: y, month: m, days, updated_at: new Date().toISOString() });
+    if (error) toast("Users ko update nahi hua: " + error.message);
+    else { tpl = days; toast("Date/Day users ko bhej di gayi ✓"); }
+  }, 900);
+}
+$("tb").addEventListener("input", e => {
+  if (e.target.classList.contains("dd") || e.target.classList.contains("dy")) publishTpl();
+});
+
 function blank() {
+  viewing = false;
   $("emp").value = me.full_name; $("zone").value = ""; $("rd").valueAsDate = new Date();
   sig = ""; $("simg").innerHTML = ""; rows();
-  pending = []; openId = retryId = null; billList();
+  pending = []; openId = retryId = null; billList(); setSaveBtn();
+  tpl = null; loadTpl();
 }
 $("clearBtn").onclick = blank;
 
 function open_(r) {
-  go("new");
+  go("new"); viewing = true; setSaveBtn();
   $("emp").value = r.employee_name; $("zone").value = r.zone || ""; $("rd").value = r.report_date || "";
   $("mo").value = r.month; $("yr").value = r.year; rows(r.rows);
   pending = []; retryId = null; openId = r.id; billList();
@@ -344,7 +424,8 @@ $("sf").addEventListener("change", e => {
 
 /* ---------- Save / Print / CSV ---------- */
 function collect() {
-  const rs = [...$("tb").querySelectorAll("tr")].map(tr => ({ v: tr.querySelector(".v").value, n: [...tr.querySelectorAll("input[type=number]")].map(x => x.value) }));
+  const val = el => "value" in el ? el.value : el.textContent;
+  const rs = [...$("tb").querySelectorAll("tr")].map(tr => ({ d: val(tr.querySelector(".dd")).trim(), dy: val(tr.querySelector(".dy")).trim(), v: tr.querySelector(".v").value, n: [...tr.querySelectorAll("input[type=number]")].map(x => x.value) }));
   const sum = j => rs.reduce((s, x) => s + (+x.n[j] || 0), 0);
   return {
     employee_name: $("emp").value.trim(), zone: $("zone").value.trim(), month: +$("mo").value, year: +$("yr").value,
@@ -354,18 +435,22 @@ function collect() {
   };
 }
 
-$("saveBtn").onclick = async () => {
+async function saveReport(edit) {
+  const adm = me.role === "admin";
+  if (edit && !(adm && openId)) return;
+  if (!edit && viewing && !adm) { toast("Ye report pehle se save hai"); return; }
   const r = collect();
   if (!r.employee_name) { toast("Pehle Employee Name likhein"); $("emp").focus(); return; }
-  $("saveBtn").disabled = true;
+  const btns = [$("saveBtn"), $("editBtn")]; btns.forEach(x => x.disabled = true);
+  const done = () => btns.forEach(x => x.disabled = false);
   let id = retryId; // report already saved, only the failed bills are left
-  if (me.role === "admin" && openId) {
+  if (adm && openId && (edit || !viewing)) {
     const { data, error } = await db.from("reports").update(r).eq("id", openId).select().single();
-    if (error) { $("saveBtn").disabled = false; toast("Update nahi hui: " + error.message); return; }
+    if (error) { done(); toast("Update nahi hui: " + error.message); return; }
     reports = reports.map(x => x.id === data.id ? data : x); id = data.id;
   } else if (!id) {
     const { data, error } = await db.from("reports").insert(r).select().single();
-    if (error) { $("saveBtn").disabled = false; toast("Save nahi hui: " + error.message); return; }
+    if (error) { done(); toast("Save nahi hui: " + error.message); return; }
     if (!reports.find(x => x.id === data.id)) reports.unshift(data);
     id = data.id;
   }
@@ -373,21 +458,29 @@ $("saveBtn").onclick = async () => {
   const count = pending.length;
   const failed = await uploadBills(id);
   retryId = failed ? id : null;
-  $("saveBtn").disabled = false;
+  done();
   toast(failed ? `Report save ho gayi, lekin ${failed} bill upload nahi hue. Save dobara dabayein.`
+    : edit ? "Edit save ho gaya, employee ko ab yehi sheet nazar aayegi ✓"
     : count ? "Report aur bills Admin ke paas pohanch gaye ✓" : "Report save ho gayi aur Admin ke paas pohanch gayi ✓");
-};
+}
+$("saveBtn").onclick = () => saveReport(false);
+$("editBtn").onclick = () => saveReport(true);
 
 $("printBtn").onclick = () => window.print();
 
 $("csvBtn").onclick = () => {
   const r = collect();
-  let s = "Date,Market Visit,Hotel,DA,Travelling,Mobile,DD+Postage,Stationary / Monthly Fare,House Rent,Total\n";
-  r.rows.forEach((x, i) => s += [i + 1, '"' + x.v.replace(/"/g, '""') + '"', ...x.n.map(v => +v || 0), x.n.reduce((a, b) => a + (+b || 0), 0)].join(",") + "\n");
+  let s = "Date,Day,Market Visit,Hotel,DA,Travelling,Mobile,DD+Postage,Stationary / Monthly Fare,House Rent,Total\n";
+  r.rows.forEach((x, i) => s += [x.d || i + 1, x.dy, '"' + x.v.replace(/"/g, '""') + '"', ...x.n.map(v => +v || 0), x.n.reduce((a, b) => a + (+b || 0), 0)].join(",") + "\n");
   const a = document.createElement("a");
   a.href = "data:text/csv;charset=utf-8," + encodeURIComponent(s);
   a.download = `${r.employee_name || "report"}-${MN[r.month]}-${r.year}.csv`; a.click();
 };
+
+/* Login is shared by every tab of a browser: if another user signs in elsewhere, reload this tab as that user */
+db.auth.onAuthStateChange((ev, session) => {
+  if (me && session && session.user.id !== me.id) location.reload();
+});
 
 /* Keep the user signed in after a page refresh */
 db.auth.getSession().then(({ data }) => { if (data.session) start(); });

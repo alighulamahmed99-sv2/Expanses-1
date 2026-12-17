@@ -72,6 +72,9 @@ table.s th{font-size:11px;font-weight:700;height:38px;line-height:1.15}
 table.s td:nth-child(2){font-weight:700;font-size:11px}
 table.s input{width:100%;border:0;padding:2px;text-align:center;font-size:11px;background:transparent;color:#000;border-radius:0;box-shadow:none}
 table.s input.v{text-align:left}
+table.s input.dy{font-weight:700}
+table.s input.dd,table.s input.dy{min-width:0}
+input[list]::-webkit-calendar-picker-indicator{display:none!important}
 table.s tfoot td{font-weight:700;background:#fff;height:34px;font-size:12px}
 table.s tfoot td.tl{text-align:left;padding-left:14px;font-size:15px}
 .sig{display:flex;justify-content:space-between;margin-top:34px;gap:30px}.sig>div{width:240px;text-align:center;font-size:13px;font-weight:700}
